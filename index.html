@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude Code 限额深度对比</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: rgba(15, 23, 42, 0.82);
+      --panel-2: rgba(30, 41, 59, 0.72);
+      --text: #e5eefb;
+      --muted: #94a3b8;
+      --border: rgba(148, 163, 184, 0.18);
+      --accent: #7c3aed;
+      --accent-2: #22c55e;
+      --accent-3: #f59e0b;
+      --danger: #fb7185;
+      --shadow: 0 24px 80px rgba(2, 6, 23, 0.45);
+      --max-bar: 480;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(124, 58, 237, 0.28), transparent 26%),
+        radial-gradient(circle at top right, rgba(34, 197, 94, 0.15), transparent 25%),
+        linear-gradient(180deg, #0b1020 0%, #111827 100%);
+      min-height: 100vh;
+    }
+
+    a { color: #93c5fd; }
+    .page {
+      width: min(1200px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 52px;
+    }
+
+    .hero,
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .hero {
+      padding: 28px;
+      margin-bottom: 20px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      border: 1px solid rgba(124, 58, 237, 0.35);
+      background: rgba(124, 58, 237, 0.1);
+      color: #ddd6fe;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(30px, 6vw, 52px); line-height: 1.05; }
+    h2 { font-size: clamp(22px, 3vw, 30px); margin-bottom: 14px; }
+    h3 { font-size: 17px; }
+    .lead {
+      color: #dbe7ff;
+      font-size: 16px;
+      line-height: 1.75;
+      max-width: 920px;
+    }
+    .muted { color: var(--muted); }
+    .tiny { font-size: 12px; line-height: 1.6; }
+
+    .grid-3,
+    .grid-2 {
+      display: grid;
+      gap: 16px;
+    }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+    }
+
+    .plan-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+      margin-bottom: 14px;
+    }
+
+    .price {
+      font-size: 30px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .tag-row,
+    .toolbar,
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .tag,
+    .toggle {
+      border-radius: 999px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+
+    .tag.official { background: rgba(34, 197, 94, 0.14); color: #bbf7d0; border-color: rgba(34, 197, 94, 0.22); }
+    .tag.reported { background: rgba(245, 158, 11, 0.14); color: #fde68a; border-color: rgba(245, 158, 11, 0.22); }
+    .tag.derived { background: rgba(59, 130, 246, 0.14); color: #bfdbfe; border-color: rgba(59, 130, 246, 0.24); }
+    .tag.risk { background: rgba(251, 113, 133, 0.14); color: #fecdd3; border-color: rgba(251, 113, 133, 0.25); }
+
+    .facts {
+      margin: 14px 0 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 10px;
+      color: #d6e0f5;
+      line-height: 1.6;
+    }
+
+    .section {
+      margin-top: 20px;
+      padding: 22px;
+    }
+
+    .toolbar {
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .toggle-group {
+      display: inline-flex;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .toggle {
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .toggle.active {
+      background: rgba(124, 58, 237, 0.22);
+      color: #ede9fe;
+      border-color: rgba(124, 58, 237, 0.22);
+    }
+
+    .chart {
+      display: grid;
+      gap: 16px;
+    }
+
+    .bar-card {
+      background: rgba(15, 23, 42, 0.52);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+    }
+
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+
+    .bar-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #a78bfa, #60a5fa);
+    }
+
+    .scale {
+      position: relative;
+      height: 18px;
+      background: rgba(51, 65, 85, 0.65);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .range {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #7c3aed, #38bdf8);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+    }
+
+    .range.opus {
+      background: linear-gradient(90deg, #f59e0b, #fb7185);
+    }
+
+    .scale-markers {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .number {
+      font-weight: 800;
+      font-size: 18px;
+      color: #f8fafc;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.46);
+    }
+
+    th, td {
+      padding: 14px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      text-align: left;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    th { color: #cbd5e1; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+    tr:last-child td { border-bottom: none; }
+
+    .callout {
+      padding: 16px 18px;
+      border-radius: 18px;
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.18);
+      color: #fef3c7;
+      line-height: 1.7;
+    }
+
+    .sources {
+      display: grid;
+      gap: 12px;
+    }
+
+    .source-item {
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.48);
+    }
+
+    .footer-note {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.75;
+    }
+
+    @media (max-width: 960px) {
+      .grid-3,
+      .grid-2 { grid-template-columns: 1fr; }
+      .toolbar { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="hero">
+      <div class="eyebrow">Claude Code 限额深度搜索</div>
+      <h1>Claude Code 20 / 100 / 200 刀套餐限额可视化</h1>
+      <p class="lead">
+        这页把 <strong>官方规则</strong>、<strong>媒体报道的量化区间</strong>、以及基于周额度折算的<strong>日 / 月等效值</strong>放在同一张图里。
+        重点结论：Anthropic 公开写明的是 <strong>5 小时 session 限额 + 7 天 weekly 限额</strong>；
+        但<strong>没有公开固定的每日或每月硬额度数字</strong>，只有“可能按月再做限制”的保留条款。
+      </p>
+      <div class="tag-row">
+        <span class="tag official">官方：定价、5 小时 session、weekly reset</span>
+        <span class="tag reported">报道：TechCrunch 引述 Anthropic 的周小时区间</span>
+        <span class="tag derived">折算：日 / 月为周额度的等效换算</span>
+      </div>
+    </section>
+
+    <section class="grid-3">
+      <article class="card">
+        <div class="plan-top">
+          <div>
+            <h3>Pro</h3>
+            <p class="muted">面向常规高频用户</p>
+          </div>
+          <div class="price">$20</div>
+        </div>
+        <div class="tag-row">
+          <span class="tag official">1 个 weekly cap</span>
+          <span class="tag official">5 小时重置</span>
+        </div>
+        <ul class="facts">
+          <li>官方：包含 Claude Code，且与 Claude Web / Desktop / Mobile 共用同一使用池。</li>
+          <li>官方：session 限额每 5 小时重置。</li>
+          <li>官方：weekly 限额适用于所有模型，7 天后重置。</li>
+          <li>官方：Anthropic 保留按周 / 按月 / 按模型再限流的权利，但未公开具体数字。</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="plan-top">
+          <div>
+            <h3>Max 5x</h3>
+            <p class="muted">面向重度日常开发</p>
+          </div>
+          <div class="price">$100</div>
+        </div>
+        <div class="tag-row">
+          <span class="tag official">5x Pro / session</span>
+          <span class="tag official">2 个 weekly cap</span>
+        </div>
+        <ul class="facts">
+          <li>官方：每个 session 的使用量约为 Pro 的 5 倍。</li>
+          <li>官方：有 2 个 weekly 限额，一个全模型通用，一个模型专用。</li>
+          <li>交叉核对：帮助中心与 TechCrunch 对“专用模型”说法不一致，存在 Sonnet-only / Opus-only 冲突。</li>
+          <li>官方：未公开固定 daily / monthly 硬额度。</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="plan-top">
+          <div>
+            <h3>Max 20x</h3>
+            <p class="muted">面向极重度编码用户</p>
+          </div>
+          <div class="price">$200</div>
+        </div>
+        <div class="tag-row">
+          <span class="tag official">20x Pro / session</span>
+          <span class="tag reported">最高 480h / 周</span>
+        </div>
+        <ul class="facts">
+          <li>官方：每个 session 的使用量约为 Pro 的 20 倍。</li>
+          <li>TechCrunch 引述 Anthropic：Sonnet 4 可达 240-480 小时 / 周。</li>
+          <li>TechCrunch 引述 Anthropic：Opus 4 可达 24-40 小时 / 周。</li>
+          <li>官方：依然没有公开数值化的每日或每月 included hard cap。</li>
+        </ul>
+      </article>
+    </section>
+
+    <section class="panel section">
+      <div class="toolbar">
+        <div>
+          <h2>量化区间图</h2>
+          <p class="muted">周额度来自 TechCrunch 2025-07-28 对 Anthropic 的引述；日 / 月为等效折算，不是官方硬上限。</p>
+        </div>
+        <div class="toolbar">
+          <div class="toggle-group" id="periodToggle">
+            <button class="toggle active" data-period="week">每周</button>
+            <button class="toggle" data-period="day">折算每天</button>
+            <button class="toggle" data-period="month">折算每月</button>
+          </div>
+          <div class="toggle-group" id="modelToggle">
+            <button class="toggle active" data-model="sonnet">Sonnet 4</button>
+            <button class="toggle" data-model="opus">Opus 4</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="legend" style="margin-bottom: 16px;">
+        <span class="tag reported">可量化：媒体引述 Anthropic</span>
+        <span class="tag derived">月折算按 30 天 / 7 天周换算</span>
+        <span class="tag risk">Pro 没有公开 Opus 周小时区间</span>
+      </div>
+
+      <div class="chart" id="chart"></div>
+      <p class="footer-note" id="chartNote"></p>
+    </section>
+
+    <section class="grid-2">
+      <article class="panel section">
+        <h2>官方规则表</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>套餐</th>
+              <th>官方价格</th>
+              <th>官方 session 规则</th>
+              <th>官方 weekly 规则</th>
+              <th>daily / monthly</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Pro</strong></td>
+              <td>$20 / 月</td>
+              <td>5 小时 session，达到上限后重置</td>
+              <td>1 个 weekly 限额，覆盖 all models，7 天后重置</td>
+              <td>未公开固定数字；官方仅保留按月 / 按模型限流权利</td>
+            </tr>
+            <tr>
+              <td><strong>Max 5x</strong></td>
+              <td>$100 / 月</td>
+              <td>每个 session 约 5x Pro</td>
+              <td>2 个 weekly 限额：1 个总量 + 1 个模型专用</td>
+              <td>未公开固定数字</td>
+            </tr>
+            <tr>
+              <td><strong>Max 20x</strong></td>
+              <td>$200 / 月</td>
+              <td>每个 session 约 20x Pro</td>
+              <td>2 个 weekly 限额：1 个总量 + 1 个模型专用</td>
+              <td>未公开固定数字</td>
+            </tr>
+          </tbody>
+        </table>
+      </article>
+
+      <article class="panel section">
+        <h2>冲突与结论</h2>
+        <div class="callout">
+          <strong>最重要的准确表达方式：</strong><br />
+          1. <strong>官方公开</strong>的是价格、5 小时 session 重置、weekly reset 机制。<br />
+          2. <strong>官方没有公开</strong> Pro / Max 的固定 daily 或 monthly 数字上限。<br />
+          3. 你现在能看到的小时级区间，主要来自 <strong>TechCrunch 引述 Anthropic</strong>。<br />
+          4. Max 的第二个 weekly bucket，当前公开资料存在 <strong>Sonnet-only vs Opus-only</strong> 说法冲突，因此页面里统一写成“模型专用 weekly cap”，并在来源中单独标注。
+        </div>
+      </article>
+    </section>
+
+    <section class="panel section" style="margin-top: 20px;">
+      <h2>来源</h2>
+      <div class="sources">
+        <div class="source-item">
+          <strong>Anthropic Pricing</strong>
+          <p class="muted tiny">Pro $20 / 月；Max 从 $100 起；Max 提供 5x 或 20x usage vs Pro。</p>
+          <a href="https://www.anthropic.com/pricing" target="_blank" rel="noreferrer">https://www.anthropic.com/pricing</a>
+        </div>
+        <div class="source-item">
+          <strong>What is the Pro plan?</strong>
+          <p class="muted tiny">5 小时 session reset；weekly cap across all models；可能有 discretionary monthly caps。</p>
+          <a href="https://support.anthropic.com/en/articles/8325606-what-is-the-pro-plan" target="_blank" rel="noreferrer">https://support.anthropic.com/en/articles/8325606-what-is-the-pro-plan</a>
+        </div>
+        <div class="source-item">
+          <strong>What is the Max plan?</strong>
+          <p class="muted tiny">Max 5x / 20x；2 个 weekly limits；帮助中心写法为 all models + Sonnet-only。</p>
+          <a href="https://support.anthropic.com/en/articles/11049741-what-is-the-max-plan" target="_blank" rel="noreferrer">https://support.anthropic.com/en/articles/11049741-what-is-the-max-plan</a>
+        </div>
+        <div class="source-item">
+          <strong>Using Claude Code with your Pro or Max plan</strong>
+          <p class="muted tiny">Claude 与 Claude Code 共用 usage pool；到顶后可等待重置、升级或转额外用量。</p>
+          <a href="https://support.anthropic.com/en/articles/11145838-using-claude-code-with-your-pro-or-max-plan" target="_blank" rel="noreferrer">https://support.anthropic.com/en/articles/11145838-using-claude-code-with-your-pro-or-max-plan</a>
+        </div>
+        <div class="source-item">
+          <strong>Usage limit best practices</strong>
+          <p class="muted tiny">Usage 页面显示 5 小时 session 与 weekly limits；此处文案提到 “Opus only 和 all other models”。</p>
+          <a href="https://support.anthropic.com/en/articles/9797557-usage-limit-best-practices" target="_blank" rel="noreferrer">https://support.anthropic.com/en/articles/9797557-usage-limit-best-practices</a>
+        </div>
+        <div class="source-item">
+          <strong>TechCrunch 2025-07-28</strong>
+          <p class="muted tiny">引述 Anthropic：Pro 40-80h Sonnet / 周；Max 5x 140-280h Sonnet + 15-35h Opus / 周；Max 20x 240-480h Sonnet + 24-40h Opus / 周。</p>
+          <a href="https://techcrunch.com/2025/07/28/anthropic-unveils-new-rate-limits-to-curb-claude-code-power-users/" target="_blank" rel="noreferrer">https://techcrunch.com/2025/07/28/anthropic-unveils-new-rate-limits-to-curb-claude-code-power-users/</a>
+        </div>
+      </div>
+      <p class="footer-note">
+        注：本页中的“每日 / 每月”是为了帮助你感知规模而做的折算值，不代表 Anthropic 官方公开的 hard cap。
+        由于 Claude / Claude Code 的实际消耗还受上下文长度、代码库大小、模型、工具调用等因素影响，真实触顶时间会波动。
+      </p>
+    </section>
+  </div>
+
+  <script>
+    const plans = [
+      {
+        name: 'Pro',
+        price: '$20',
+        sonnet: { week: [40, 80] },
+        opus: null
+      },
+      {
+        name: 'Max 5x',
+        price: '$100',
+        sonnet: { week: [140, 280] },
+        opus: { week: [15, 35] }
+      },
+      {
+        name: 'Max 20x',
+        price: '$200',
+        sonnet: { week: [240, 480] },
+        opus: { week: [24, 40] }
+      }
+    ];
+
+    const state = {
+      period: 'week',
+      model: 'sonnet'
+    };
+
+    const chart = document.getElementById('chart');
+    const note = document.getElementById('chartNote');
+
+    function convertRange(range, period) {
+      if (!range) return null;
+      const [min, max] = range;
+      if (period === 'week') return [min, max];
+      if (period === 'day') return [min / 7, max / 7];
+      return [min * (30 / 7), max * (30 / 7)];
+    }
+
+    function formatRange(range, period) {
+      if (!range) return '未公开';
+      const digits = period === 'week' ? 0 : 1;
+      const unit = period === 'week' ? '小时 / 周' : period === 'day' ? '小时 / 天' : '小时 / 30 天';
+      return `${range[0].toFixed(digits)} - ${range[1].toFixed(digits)} ${unit}`;
+    }
+
+    function maxForPeriod(model, period) {
+      const values = plans
+        .map((plan) => plan[model] && convertRange(plan[model].week, period))
+        .filter(Boolean)
+        .flat();
+      return Math.max(...values, 1);
+    }
+
+    function renderChart() {
+      const max = maxForPeriod(state.model, state.period);
+      const markers = Array.from({ length: 5 }, (_, index) => ((max / 4) * index).toFixed(state.period === 'week' ? 0 : 1));
+
+      chart.innerHTML = plans.map((plan) => {
+        const entry = plan[state.model];
+        if (!entry) {
+          return `
+            <div class="bar-card">
+              <div class="bar-head">
+                <div class="bar-label"><span class="dot"></span>${plan.name} <span class="muted">${plan.price}</span></div>
+                <span class="tag risk">${state.model === 'opus' ? '官方 / 媒体均未披露' : '无数据'}</span>
+              </div>
+              <div class="number">未公开</div>
+              <p class="muted tiny" style="margin-top: 8px;">当前公开资料里没有 Pro 套餐的 Opus 周小时区间。</p>
+            </div>
+          `;
+        }
+
+        const range = convertRange(entry.week, state.period);
+        const left = (range[0] / max) * 100;
+        const width = ((range[1] - range[0]) / max) * 100;
+        const klass = state.model === 'opus' ? 'range opus' : 'range';
+
+        return `
+          <div class="bar-card">
+            <div class="bar-head">
+              <div class="bar-label"><span class="dot"></span>${plan.name} <span class="muted">${plan.price}</span></div>
+              <span class="number">${formatRange(range, state.period)}</span>
+            </div>
+            <div class="scale">
+              <div class="${klass}" style="left:${left}%;width:${Math.max(width, 4)}%;"></div>
+            </div>
+            <div class="scale-markers">${markers.map((marker) => `<span>${marker}</span>`).join('')}</div>
+          </div>
+        `;
+      }).join('');
+
+      note.textContent = state.period === 'week'
+        ? '周数据来自 TechCrunch 对 Anthropic 的引述，且 Anthropic 已说明实际使用会因代码库大小、上下文与模型差异而浮动。'
+        : state.period === 'day'
+          ? '日数据 = 周区间 ÷ 7，仅用于感知规模，不代表 Anthropic 公开了每日硬上限。'
+          : '月数据 = 周区间 × 30/7，为 30 天等效折算，不代表 Anthropic 公开了每月 included hard cap。';
+    }
+
+    function wireToggle(containerId, key) {
+      const container = document.getElementById(containerId);
+      container.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-' + key + ']');
+        if (!button) return;
+        state[key] = button.dataset[key];
+        [...container.querySelectorAll('.toggle')].forEach((node) => node.classList.toggle('active', node === button));
+        renderChart();
+      });
+    }
+
+    wireToggle('periodToggle', 'period');
+    wireToggle('modelToggle', 'model');
+    renderChart();
+  </script>
+</body>
+</html>
